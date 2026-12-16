@@ -10,6 +10,17 @@ class ProfilesTest {
     @get:Rule val ui=createComposeRule()
     @get:Rule val temp=TemporaryFolder()
 
+    @Test fun engineChoiceOnlyForNewConnections() {
+        val existing=androidx.compose.runtime.mutableStateOf(true)
+        val current=androidx.compose.runtime.mutableStateOf(Engine.PostgreSQL)
+        ui.setContent { ConnectionEngine(current.value,existing.value,false) { current.value=it } }
+        ui.onNodeWithText("Moteur · PostgreSQL").assertHasNoClickAction()
+        Engine.entries.forEach { ui.onNodeWithText(it.name).assertDoesNotExist() }
+        ui.runOnIdle { existing.value=false }
+        ui.onNodeWithText("Redis").performClick()
+        ui.runOnIdle { assertEquals(Engine.Redis,current.value) }
+    }
+
     @Test fun editAndRemove() {
         val file=temp.newFile("example.sqlite").apply { writeText("intact") }
         val original=Profile(name="Exemple",engine=Engine.SQLite,db=file.path)

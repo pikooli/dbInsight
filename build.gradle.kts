@@ -30,7 +30,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi)
             packageName = "dbInsight"
-            packageVersion = "1.3.3"
+            packageVersion = "1.3.7"
             modules("java.sql","java.naming","java.management","jdk.crypto.ec","java.security.jgss","jdk.unsupported","java.instrument","java.net.http","jdk.security.auth")
             macOS { iconFile.set(project.file("packaging/dbInsight.icns")); bundleID = "dev.dbinsight.desktop" }
             windows { iconFile.set(project.file("packaging/dbInsight.ico")); menuGroup = "dbInsight"; shortcut = true; upgradeUuid = "d89c001a-9779-4019-af67-99ce0ffe327f" }

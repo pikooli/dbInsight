@@ -75,7 +75,7 @@ fun main()=application {
     val scope=rememberCoroutineScope()
     val d=remember { Desk(scope) }
     val state=rememberWindowState(width=1360.dp,height=850.dp)
-    Window(onCloseRequest=::exitApplication,title="dbInsight 1.3.3",state=state,
+    Window(onCloseRequest=::exitApplication,title="dbInsight 1.3.7",state=state,
         onPreviewKeyEvent={ e ->
             if(e.type==KeyEventType.KeyDown && d.form==null && d.removing==null && !d.confirm && !d.past) {
                 when {

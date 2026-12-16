@@ -16,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.*
@@ -26,6 +28,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.ClipboardManager
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
@@ -37,6 +41,16 @@ fun chooseFile(saveAs:String?=null,title:String="Base SQLite"):File? {
     val file=dialog.files.firstOrNull()
     dialog.dispose()
     return file
+}
+
+private fun Desk.copyToClipboard(clipboard:ClipboardManager,text:String,success:String) {
+    try {
+        clipboard.setText(AnnotatedString(text))
+        notice=success
+    } catch(e:Exception) {
+        notice=""
+        error="Impossible de copier dans le presse-papiers. Réessayez dans un instant."
+    }
 }
 
 @Composable fun ColumnScope.Results(d:Desk) {
@@ -57,12 +71,12 @@ fun chooseFile(saveAs:String?=null,title:String="Base SQLite"):File? {
         }
     }
     val clipboard=LocalClipboardManager.current
-    var cells by remember(d.tab.scrollKey,d.tab.filter,d.tab.sort,d.tab.descending) { mutableStateOf<Cells?>(null) }
+    var cells by remember(grid,d.tab.scrollKey,d.tab.filter,d.tab.sort,d.tab.descending) { mutableStateOf<Cells?>(null) }
     val all=if(data.isEmpty() || grid.columns.isEmpty()) null else Cells(Cell(0,0),Cell(data.lastIndex,grid.columns.lastIndex))
     fun copy(headers:Boolean) {
         val pick=cells ?: all ?: return
-        clipboard.setText(AnnotatedString(pick.text(grid.columns,data,headers)))
-        d.notice=if(pick.anchor==pick.end) "Cellule copiée" else "Sélection copiée"
+        d.copyToClipboard(clipboard,pick.text(grid.columns,data,headers),
+            if(pick.anchor==pick.end) "Cellule copiée" else "Sélection copiée")
     }
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(horizontal=10.dp).height(42.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -118,19 +132,55 @@ fun chooseFile(saveAs:String?=null,title:String="Base SQLite"):File? {
 }
 
 @Composable fun Table(d:Desk,data:List<List<String?>>,cells:Cells?,all:Cells?,select:(Cells?)->Unit,copy:(Boolean)->Unit) {
-    val focus=remember { FocusRequester() }
-    val current by rememberUpdatedState(cells)
-    var context by remember { mutableStateOf(false) }
-    var lastClick by remember { mutableStateOf<Pair<Cell,Long>?>(null) }
-    val x=d.tab.horizontal
     val y=d.tab.vertical
     val g=d.tab.grid
-    val widths=remember(g,d.tab.redis.root) {
+    val sizes=remember(g,d.tab.redis.root) {
         g.columns.mapIndexed { i,k ->
             val length=maxOf(k.length+4,g.rows.take(50).maxOfOrNull { it[i]?.length ?: 0 } ?: 0)
             (length*8+32).coerceIn(94,if(i==0 && d.tab.redis.root!=null) 670 else 320)
         }
     }
+    // Compose packs width and height into one Long. Limit each measured block
+    // in physical pixels, keeping selection and sorting in original coordinates.
+    val density=LocalDensity.current.density
+    val blocks=remember(sizes,density) {
+        buildList<IntRange> {
+            var start=0
+            var width=50
+            for((i,size) in sizes.withIndex()) {
+                if(i>start && (width+size)*density>32000f) {
+                    add(start until i)
+                    start=i
+                    width=50
+                }
+                width+=size
+            }
+            add(start..sizes.lastIndex)
+        }
+    }
+    var page by remember(blocks) { mutableIntStateOf(0) }
+    val range=blocks[page]
+    val widths=sizes.subList(range.first,range.last+1)
+    val x=if(blocks.size==1) d.tab.horizontal else key(page) { rememberScrollState() }
+    Column(Modifier.fillMaxSize()) {
+        if(blocks.size>1) Row(Modifier.fillMaxWidth().height(30.dp).background(soft),
+            verticalAlignment=Alignment.CenterVertically) {
+            Tool(ic.ChevronLeft,"Colonnes précédentes",page>0) { page-- }
+            label("Colonnes ${range.first+1}–${range.last+1} sur ${sizes.size}",muted,12)
+            Tool(ic.ChevronRight,"Colonnes suivantes",page<blocks.lastIndex) { page++ }
+        }
+        TableBlock(d,data,cells,all,select,copy,range,widths,x,y,g)
+    }
+}
+
+@Composable private fun TableBlock(d:Desk,data:List<List<String?>>,cells:Cells?,all:Cells?,
+    select:(Cells?)->Unit,copy:(Boolean)->Unit,
+    range:IntRange,widths:List<Int>,x:ScrollState,y:LazyListState,g:Grid) {
+    val sheet=d.tab
+    val focus=remember { FocusRequester() }
+    val current by rememberUpdatedState(cells)
+    var context by remember { mutableStateOf(false) }
+    var lastClick by remember { mutableStateOf<Pair<Cell,Long>?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val extra=((maxWidth.value-widths.sum()-50)/widths.size).coerceAtLeast(0f)
         val width=(widths.sum()+50+extra*widths.size).dp
@@ -138,15 +188,16 @@ fun chooseFile(saveAs:String?=null,title:String="Base SQLite"):File? {
             Divider(color=line)
             Row(Modifier.fillMaxWidth().background(soft).height(32.dp),verticalAlignment=Alignment.CenterVertically) {
                 label("#",muted,12,bold,Modifier.width(50.dp).clickable { focus.requestFocus();select(all) }.padding(start=15.dp))
-                g.columns.forEachIndexed { i,k ->
-                    Row(Modifier.width((widths[i]+extra).dp).fillMaxHeight().clickable {
+                range.forEach { i ->
+                    val k=g.columns[i]
+                    Row(Modifier.width((widths[i-range.first]+extra).dp).fillMaxHeight().clickable {
                         d.tab.descending=d.tab.sort==i && !d.tab.descending
                         d.tab.sort=i
                         d.tab.vertical=LazyListState()
                     },verticalAlignment=Alignment.CenterVertically) {
                         Divider(Modifier.width(1.dp).fillMaxHeight(),color=line)
                         gap(12)
-                        label(k,if(d.tab.sort==i)accent else ink,13,bold,Modifier.widthIn(max=(widths[i]-5).dp))
+                        label(k,if(d.tab.sort==i)accent else ink,13,bold,Modifier.widthIn(max=(widths[i-range.first]-5).dp))
                         gap(5)
                         if(d.tab.sort==i) glyph(if(d.tab.descending)ic.ArrowDownward else ic.ArrowUpward,accent,14)
                         else label(g.types.getOrNull(i)?.lowercase().orEmpty(),muted,10,mod=Modifier.weight(1f,false))
@@ -161,24 +212,25 @@ fun chooseFile(saveAs:String?=null,title:String="Base SQLite"):File? {
                     command && e.key==Key.C && cells!=null -> copy(e.isShiftPressed)
                     command && e.key==Key.A -> select(all)
                     e.key==Key.Escape -> {select(null);d.tab.selected=null}
-                    e.key==Key.Enter && cells!=null -> d.tab.selected=data[cells.end.row]
+                    e.key==Key.Enter && cells!=null -> sheet.selected=data.getOrNull(cells.end.row)
                     else -> return@onPreviewKeyEvent false
                 }
                 true
-            }.focusable().pointerInput(data,widths,extra,y) {
+            }.focusable().pointerInput(data,range,widths,extra,y) {
                 val gutter=50.dp.toPx()
                 var edge=gutter
                 val edges=widths.map { edge+=(it+extra).dp.toPx();edge }
                 var start:Cell?=null
                 var inspect:Int?=null
+                var lastDrag:Cell?=null
                 var dragging=false
                 var fullRow=false
                 awaitPointerEventScope {
                     while(true) {
                         val event=awaitPointerEvent(PointerEventPass.Initial)
-                        val change=event.changes.first()
+                        val change=event.changes.firstOrNull() ?: continue
                         if(event.type==PointerEventType.Release) {
-                            inspect?.let { d.tab.selected=data[it] }
+                            inspect?.let { sheet.selected=data.getOrNull(it) }
                             inspect=null
                             dragging=false
                             continue
@@ -189,16 +241,17 @@ fun chooseFile(saveAs:String?=null,title:String="Base SQLite"):File? {
                         val row=y.layoutInfo.visibleItemsInfo.firstOrNull { pos.y>=it.offset && pos.y<it.offset+it.size }?.index ?: continue
                         if(row !in data.indices) continue
                         val col=edges.indexOfFirst { pos.x<it }.let { if(it<0) edges.lastIndex else it }
-                        val cell=Cell(row,col)
+                        val cell=Cell(row,range.first+col)
                         if(press) {
                             focus.requestFocus()
                             val right=event.buttons.isSecondaryPressed
                             fullRow=pos.x<gutter
                             dragging=!right
+                            lastDrag=cell
                             val extend=event.keyboardModifiers.isShiftPressed
                             val anchor=if(extend) current?.anchor ?: cell else cell
                             start=if(fullRow) Cell(anchor.row,0) else anchor
-                            if(fullRow) select(Cells(Cell(anchor.row,0),Cell(row,edges.lastIndex)))
+                            if(fullRow) select(Cells(Cell(anchor.row,0),Cell(row,g.columns.lastIndex)))
                             else if(!right || current?.contains(cell)!=true) select(Cells(anchor,cell))
                             if(right) context=true
                             else {
@@ -207,12 +260,15 @@ fun chooseFile(saveAs:String?=null,title:String="Base SQLite"):File? {
                                     inspect=row;lastClick=null
                                 } else {
                                     lastClick=cell to change.uptimeMillis
-                                    if(d.tab.selected!=null) d.tab.selected=data[row]
+                                    if(sheet.selected!=null) sheet.selected=data[row]
                                 }
                             }
                         } else start?.let {
                             if(it!=cell) { inspect=null;lastClick=null }
-                            select(Cells(it,if(fullRow)Cell(row,edges.lastIndex) else cell))
+                            if(lastDrag!=cell && (!fullRow || lastDrag?.row!=row)) {
+                                select(Cells(it,if(fullRow)Cell(row,g.columns.lastIndex) else cell))
+                                lastDrag=cell
+                            }
                         }
                         change.consume()
                     }
@@ -224,11 +280,14 @@ fun chooseFile(saveAs:String?=null,title:String="Base SQLite"):File? {
                     Row(Modifier.height(28.dp).fillMaxWidth().background(if(on)highlight else canvasColor)
                         ,verticalAlignment=Alignment.CenterVertically) {
                         label((i+1+if(d.tab.browsing)d.tab.page*100 else 0).toString(),muted,11,mod=Modifier.width(50.dp).padding(start=14.dp))
-                        row.forEachIndexed { j,v ->
+                        range.forEach { j ->
+                            val v=row[j]
                             val cell=Cell(i,j)
-                            val bg=if(cells?.contains(cell)==true) Color(0xff304e70) else Color.Transparent
-                            val outline=if(cells?.end==cell) Modifier.border(1.5.dp,accent) else Modifier
-                            Box(Modifier.width((widths[j]+extra).dp).fillMaxHeight().background(bg).then(outline).padding(horizontal=10.dp),
+                            Box(Modifier.width((widths[j-range.first]+extra).dp).fillMaxHeight().drawBehind {
+                                val selection=current ?: return@drawBehind
+                                if(cell in selection) drawRect(Color(0xff304e70))
+                                if(cell==selection.end) drawRect(accent,style=Stroke(3.dp.toPx()))
+                            }.padding(horizontal=10.dp),
                                 contentAlignment=Alignment.CenterStart) {
                                 val c=when(v) {
                                     "Actif" -> Color(0xff63dbad)
@@ -250,7 +309,7 @@ fun chooseFile(saveAs:String?=null,title:String="Base SQLite"):File? {
             DropdownMenuItem({context=false;copy(false)}) { Text("Copier") }
             DropdownMenuItem({context=false;copy(true)}) { Text("Copier avec les en-têtes") }
             DropdownMenuItem({context=false;select(all)}) { Text("Tout sélectionner") }
-            DropdownMenuItem({context=false;cells?.let { d.tab.selected=data[it.end.row] }}) { Text("Inspecter la ligne") }
+            DropdownMenuItem({context=false;cells?.let { sheet.selected=data.getOrNull(it.end.row) }}) { Text("Inspecter la ligne") }
         }
         VerticalScrollbar(rememberScrollbarAdapter(y),Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         HorizontalScrollbar(rememberScrollbarAdapter(x),Modifier.align(Alignment.BottomCenter).fillMaxWidth())
@@ -258,6 +317,8 @@ fun chooseFile(saveAs:String?=null,title:String="Base SQLite"):File? {
 }
 
 @Composable fun Inspector(d:Desk,row:List<String?>) {
+    val grid=d.tab.grid
+    if(row.size!=grid.columns.size) return
     val clipboard=LocalClipboardManager.current
     Divider(Modifier.fillMaxHeight().width(1.dp),color=line)
     Column(Modifier.width(294.dp).fillMaxHeight().background(soft).padding(16.dp)) {
@@ -269,13 +330,13 @@ fun chooseFile(saveAs:String?=null,title:String="Base SQLite"):File? {
         SelectionContainer(Modifier.weight(1f)) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 row.forEachIndexed { i,v ->
-                    gap(12);label(d.tab.grid.columns[i],muted,12,bold);gap(5)
+                    gap(12);label(grid.columns[i],muted,12,bold);gap(5)
                     Text(v?:"NULL",fontSize=13.sp,color=ink,fontFamily=mono)
                     gap(10);Divider(color=line)
                 }
             }
         }
         gap()
-        action("Copier en JSON",ic.ContentCopy) { clipboard.setText(AnnotatedString(d.tab.grid.json(row))); d.notice="Ligne copiée" }
+        action("Copier en JSON",ic.ContentCopy) { d.copyToClipboard(clipboard,grid.json(row),"Ligne copiée") }
     }
 }

@@ -31,6 +31,22 @@ import java.io.File
         field(v,"",Modifier.fillMaxWidth(),secret=secret,change=change)
     }
 }
+@Composable fun ConnectionEngine(current:Engine,existing:Boolean,busy:Boolean,select:(Engine)->Unit) {
+    if(existing) {
+        label("Moteur · "+current.name,muted,13)
+        return
+    }
+    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+        Engine.entries.forEach { engine ->
+            val on=current==engine
+            label(engine.name,if(on)accent else muted,12,bold,
+                Modifier.clip(round).background(if(on)highlight else soft)
+                    .clickable(!busy && !on) { select(engine) }
+                    .padding(10.dp))
+        }
+    }
+}
+
 @Composable fun ConnectionForm(d:Desk,initial:Profile) {
     var p by remember { mutableStateOf(initial) }
     var pass by remember { mutableStateOf("") }
@@ -46,21 +62,15 @@ import java.io.File
             label(if(existing)"Modifier la connexion · ${initial.name}" else "Nouvelle connexion",ink,21,bold)
             gap(18)
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                    Engine.entries.forEach { engine ->
-                        val on=p.engine==engine
-                        label(engine.name,if(on)accent else muted,12,bold,
-                            Modifier.clip(round).background(if(on)highlight else soft).clickable(!d.busy && !existing) {
-                                sshPage=false;sshSecret="";pass=""
-                                p=Profile(id=p.id,name=p.name,engine=engine,db=when(engine) {
-                                    Engine.Redis -> "0"
-                                    Engine.PostgreSQL -> "postgres"
-                                    else -> ""
-                                })
-                            }.padding(horizontal=10.dp,vertical=10.dp))
-                    }
+                ConnectionEngine(p.engine,existing,d.busy) { engine ->
+                    sshPage=false;sshSecret="";pass=""
+                    p=Profile(id=p.id,name=p.name,engine=engine,db=when(engine) {
+                        Engine.Redis -> "0"
+                        Engine.PostgreSQL -> "postgres"
+                        else -> ""
+                    })
                 }
-                gap(16)
+                gap(if(existing)6 else 16)
                 if(p.engine!=Engine.SQLite) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         TextButton({sshPage=false}) { label("Base de données",if(!sshPage)accent else muted,14,bold) }
@@ -177,7 +187,7 @@ import java.io.File
                 }
             }
             if(existing && initial.id in d.servers)
-                label("Enregistrer ferme les onglets de cette connexion.",muted,12)
+                label("Les deux options d’enregistrement ferment les onglets de cette connexion.",muted,12)
             if(d.error.isNotBlank()) ErrorBox(d)
             if(tested && d.error.isBlank()) label("Connexion réussie",Color(0xff63dbad),13,bold)
             if(d.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -195,7 +205,7 @@ import java.io.File
                 },enabled=!d.busy) { Text("Tester") }
                 TextButton({close()}) { Text("Annuler") }
                 gap()
-                action(if(existing)"Ouvrir et sauver" else "Enregistrer et ouvrir",ic.East,true,!d.busy) { d.connect(Database(p,pass,sshSecret),true) }
+                action("Enregistrer et se connecter",ic.East,true,!d.busy) { d.connect(Database(p,pass,sshSecret),true) }
             }
         }
     }

@@ -18,6 +18,39 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class GridTest {
     @get:Rule val ui=createComposeRule()
+    @Test fun wideResult() {
+        val d=Desk(CoroutineScope(Dispatchers.Unconfined))
+        val columns=List(1000) { "column_${it}_with_a_very_long_column_name" }
+        d.tab.grid=Grid(columns,listOf(List(columns.size) { it.toString() }))
+        ui.setContent { Column(Modifier.size(860.dp,500.dp)) { Results(d) } }
+        ui.onNodeWithText(columns.first()).assertExists()
+        val next=ui.onNodeWithContentDescription("Colonnes suivantes")
+        for(step in 1..50) {
+            if(isNotEnabled().matches(next.fetchSemanticsNode())) break
+            next.performClick()
+        }
+        next.assertIsNotEnabled()
+        ui.onNodeWithText(columns.last()).performScrollTo().performClick()
+        ui.runOnIdle { assertEquals(columns.lastIndex,d.tab.sort) }
+        ui.onNodeWithContentDescription("Colonnes précédentes").performClick()
+    }
+
+    @Test fun clipboardUnavailable() {
+        val d=Desk(CoroutineScope(Dispatchers.Unconfined))
+        d.tab.grid=Grid(listOf("nom"),listOf(listOf("Alice")))
+        val clip=object:ClipboardManager {
+            override fun setText(annotatedString:AnnotatedString) { throw IllegalStateException("Occupé") }
+            override fun getText()=null
+        }
+        ui.setContent {
+            CompositionLocalProvider(LocalClipboardManager provides clip) {
+                Column(Modifier.size(860.dp,500.dp)) { Results(d) }
+            }
+        }
+        ui.onNodeWithText("Tout copier").performClick()
+        ui.runOnIdle { kotlin.test.assertTrue(d.error.contains("presse-papiers")) }
+    }
+
     @Test fun selectAndCopy() {
         val d=Desk(CoroutineScope(Dispatchers.Unconfined))
         d.tab.grid=Grid(listOf("nom","ville"),listOf(listOf("Alice","Paris"),listOf("Lina","Lille")))

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.*
@@ -51,29 +52,40 @@ val lavender=Color(0xffc7a6fa)
                          click:()->Unit,content:@Composable RowScope.()->Unit) {
     val source=remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
-    Row(modifier.background(when { active -> highlight;hovered -> steel;else -> Color.Transparent })
-        .hoverable(source).clickable(source,null,enabled=enabled,onClick=click),
+    // clickable already emits hover interactions. Only invalidate drawing on hover.
+    Row(modifier.drawBehind {
+        if(active) drawRect(highlight) else if(hovered) drawRect(steel)
+    }.clickable(source,null,enabled=enabled,onClick=click),
         verticalAlignment=Alignment.CenterVertically,content=content)
+}
+
+@Composable fun OverflowLabel(value:String,color:Color,size:Int,weight:FontWeight,modifier:Modifier) {
+    var clipped by remember(value) { mutableStateOf(false) }
+    Box(modifier) {
+        Text(value,color=color,fontSize=size.sp,fontWeight=weight,maxLines=1,overflow=TextOverflow.Ellipsis,
+            onTextLayout={ clipped=it.hasVisualOverflow })
+        if(clipped) TooltipArea(tooltip={ Hint(value) },delayMillis=500,modifier=Modifier.matchParentSize()) {
+            Spacer(Modifier.fillMaxSize())
+        }
+    }
 }
 
 @Composable fun Branch(name:String,depth:Int,image:ImageVector,tint:Color,enabled:Boolean,
                        active:Boolean=false,expanded:Boolean?=null,detail:String="",toggle:(()->Unit)?=null,
                        suffix:(@Composable ()->Unit)?=null,click:()->Unit) {
-    TooltipArea(tooltip={Hint(name)},delayMillis=500) {
-        HoverRow(Modifier.fillMaxWidth().height(if(depth==0)30.dp else 25.dp),active,enabled,click) {
-            gap(5+depth*14)
-            if(expanded!=null) {
-                Box(Modifier.size(20.dp).then(if(toggle==null)Modifier else Modifier.clickable(enabled=enabled,onClick=toggle)),
-                    contentAlignment=Alignment.Center) { glyph(if(expanded)ic.ExpandMore else ic.ChevronRight,muted,16) }
-            } else gap(20)
-            glyph(image,tint,16);gap(6)
-            Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically) {
-                label(name,if(active)Color.White else ink,13,if(depth==0)bold else FontWeight.Normal,Modifier.weight(1f,false))
-                if(detail.isNotEmpty()) { gap(7);label(detail,if(active)ink else muted,11,mod=Modifier.widthIn(max=76.dp)) }
-            }
-            suffix?.invoke()
-            gap(8)
+    HoverRow(Modifier.fillMaxWidth().height(if(depth==0)30.dp else 25.dp),active,enabled,click) {
+        gap(5+depth*14)
+        if(expanded!=null) {
+            Box(Modifier.size(20.dp).then(if(toggle==null)Modifier else Modifier.clickable(enabled=enabled,onClick=toggle)),
+                contentAlignment=Alignment.Center) { glyph(if(expanded)ic.ExpandMore else ic.ChevronRight,muted,16) }
+        } else gap(20)
+        glyph(image,tint,16);gap(6)
+        Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically) {
+            OverflowLabel(name,if(active)Color.White else ink,13,if(depth==0)bold else FontWeight.Normal,Modifier.weight(1f,false))
+            if(detail.isNotEmpty()) { gap(7);label(detail,if(active)ink else muted,11,mod=Modifier.widthIn(max=76.dp)) }
         }
+        suffix?.invoke()
+        gap(8)
     }
 }
 
@@ -99,7 +111,7 @@ val lavender=Color(0xffc7a6fa)
                     val server=d.servers[p.id]
                     val connected=server!=null
                     val open=server!=null && (server.expanded || finding)
-                    item(key=p.id) {
+                    item(key=p.id,contentType="connection") {
                         Branch(p.name,0,if(p.engine==Engine.Redis)ic.Layers else ic.Dns,
                             if(p.engine==Engine.Redis) Color(0xfffa827c) else accent,!d.busy,
                             expanded=open,detail=when {p.engine==Engine.SQLite -> "SQLite";p.tunnel.enabled -> "SSH";else -> p.port},
@@ -128,7 +140,9 @@ val lavender=Color(0xffc7a6fa)
                             it.catalog===catalog && it.redis.root!=null
                         } else null
                         if(finding && !match && objects.isEmpty() && keys==null) continue
-                        item {
+                        // Keep Compose state attached to each node when branches move or collapse.
+                        val dbKey=p.id to dbName
+                        item(key=dbKey,contentType="database") {
                             val toggle:()->Unit={
                                 if(catalog==null) d.expand(server,dbName)
                                 else catalog.expanded=!catalog.expanded
@@ -144,7 +158,7 @@ val lavender=Color(0xffc7a6fa)
                             redisBranches(d,keys,if(match) "" else search)
                             continue
                         }
-                        if(objects.isEmpty()) item { label("Aucun objet",dim,12,mod=Modifier.padding(start=56.dp,top=4.dp,bottom=4.dp)) }
+                        if(objects.isEmpty()) item(key=dbKey to null,contentType="empty") { label("Aucun objet",dim,12,mod=Modifier.padding(start=56.dp,top=4.dp,bottom=4.dp)) }
                         for((schema,relations) in objects.groupBy { it.schema }) {
                             val depth=if(schema==null) 2 else 3
                             if(schema!=null) {
@@ -154,7 +168,7 @@ val lavender=Color(0xffc7a6fa)
                                     key in catalog.collapsed -> catalog.collapsed[key]!=true
                                     else -> !relations.first().system
                                 }
-                                item {
+                                item(key=dbKey to key,contentType="schema") {
                                     Branch(schema,2,ic.AccountTree,lavender,!d.busy,expanded=show) { catalog.collapsed[key]=show }
                                 }
                                 if(!show) continue
@@ -164,12 +178,12 @@ val lavender=Color(0xffc7a6fa)
                                 val groupKey=schema to group
                                 val show=finding || catalog.collapsed[groupKey]!=true
                                 val redis=p.engine==Engine.Redis
-                                if(!redis) item {
+                                if(!redis) item(key=dbKey to groupKey,contentType="group") {
                                     Branch(group,depth,if(show)ic.FolderOpen else ic.Folder,folderColor,!d.busy,
                                         expanded=show,detail=objectsInGroup.size.toString()) { catalog.collapsed[groupKey]=show }
                                 }
                                 if(!show) continue
-                                items(objectsInGroup) { obj ->
+                                items(objectsInGroup,key={ dbKey to it },contentType={ "relation" }) { obj ->
                                     val columns=catalog.columnsOpen[obj]==true
                                     Branch(obj.name,if(redis)depth else depth+1,when {
                                         redis -> ic.Key

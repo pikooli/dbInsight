@@ -40,7 +40,7 @@ Les résultats de `SCAN` proposent deux affichages dans le même onglet. **Dossi
 
 **Nouvelle connexion** ouvre les paramètres du moteur. La connexion doit réussir avant l’enregistrement du profil. Pour rouvrir un profil, cliquer sur son nom. Le menu **…** de chaque profil regroupe les actions disponibles.
 
-- **Modifier la connexion** ouvre les paramètres enregistrés. **Enregistrer** applique les modifications sans contacter le serveur et ferme la session si elle est active. **Ouvrir et sauver** se connecte avec les nouveaux paramètres.
+- **Modifier la connexion** ouvre les paramètres enregistrés. **Enregistrer** applique les modifications sans contacter le serveur et ferme la session si elle est active. **Enregistrer et se connecter** se connecte avec les nouveaux paramètres.
 - **Déconnecter** ferme les onglets du profil et conserve les paramètres.
 - **Retirer la connexion** demande confirmation puis supprime uniquement le profil local. La base et le fichier SQLite éventuel sont conservés.
 
@@ -84,7 +84,7 @@ Dans **Nouvelle connexion**, renseigner l’hôte et le compte, puis cliquer sur
 1. Dans **Base de données**, indiquer la destination telle qu’elle est accessible depuis le serveur SSH, par exemple 127.0.0.1 et 27017 pour MongoDB sur le serveur lui-même. Les identifiants de cet onglet sont ceux de la base.
 2. Dans **Tunnel SSH**, activer le tunnel et saisir l’hôte, le port et le compte du serveur SSH. Choisir une clé privée avec sa phrase secrète éventuelle, ou un mot de passe.
 3. Par défaut, la vérification utilise le fichier ~/.ssh/known_hosts. Une empreinte SHA256 explicite a priorité. Pour un serveur inconnu, comparer l’empreinte à celle fournie par l’administrateur via un canal de confiance avant de l’enregistrer. Le client ne modifie pas known_hosts.
-4. Cliquer sur **Tester**, puis **Enregistrer et ouvrir**. Seuls les paramètres, le chemin de clé et l’éventuelle empreinte sont enregistrés.
+4. Cliquer sur **Tester**, puis **Enregistrer et se connecter**. Seuls les paramètres, le chemin de clé et l’éventuelle empreinte sont enregistrés.
 
 Le tunnel ouvre un port temporaire lié à 127.0.0.1 pour chaque opération et le ferme ensuite. Le serveur SSH doit autoriser le transfert TCP. MongoDB utilise un hôte fixe en mode direct. DNS SRV est incompatible avec ce mode. SSH couvre le trajet jusqu’au serveur SSH. Le réglage TLS de la base reste distinct et la vérification du certificat côté pilote se fait sur 127.0.0.1 avec le tunnel. Les certificats limités au nom DNS distant ne correspondent donc pas à cette adresse.
 

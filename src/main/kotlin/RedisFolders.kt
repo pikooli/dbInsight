@@ -125,7 +125,7 @@ fun LazyListScope.redisBranches(d:Desk,sheet:Sheet,search:String) {
         if(finding && node!==root && !node.path.contains(search,true) &&
             sheet.grid.rows.none { it[0]?.let { k -> node.accepts(k) && k.contains(search,true) }==true }) return
         val open=tree.grouped && (finding || (tree.expanded[node.path] ?: (node===root)))
-        item {
+        item(key=sheet to node.path,contentType="redisFolder") {
             val icon=if(node===root)ic.Key else if(open)ic.FolderOpen else ic.Folder
             Branch(if(node===root)"Clés" else node.name,2+trail.size,icon,if(node===root)accent else folderColor,
                 !d.busy,active=d.tab===sheet && (if(tree.grouped)node===tree.current else node===root),
@@ -133,7 +133,7 @@ fun LazyListScope.redisBranches(d:Desk,sheet:Sheet,search:String) {
                 detail=node.count.toString()+if(sheet.grid.cut)"+" else "",
                 toggle={tree.expanded[node.path]=!open}) {
                 d.focus(sheet)
-                d.redisView(trail,flat=!tree.grouped)
+                if(d.tab===sheet) d.redisView(trail,flat=!tree.grouped)
             }
         }
         if(open) node.folders.forEach { visit(it,trail+it) }

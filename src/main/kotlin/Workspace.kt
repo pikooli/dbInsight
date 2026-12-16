@@ -255,9 +255,8 @@ import java.io.File
                     verticalAlignment=Alignment.CenterVertically) {
                     row.forEachIndexed { j,v ->
                         val mod=Modifier.weight(listOf(3f,1.8f,0.8f,1.1f,2f)[j]).padding(start=10.dp)
-                        TooltipArea(tooltip={ Hint(v.orEmpty()) },modifier=mod) {
-                            label(v?:"—",if(i==0)ink else if(j==1)accent else if(v=="PK")folderColor else ink,12,if(i==0)bold else FontWeight.Normal)
-                        }
+                        OverflowLabel(v?:"—",if(i==0)ink else if(j==1)accent else if(v=="PK")folderColor else ink,
+                            12,if(i==0)bold else FontWeight.Normal,mod)
                     }
                 }
             }

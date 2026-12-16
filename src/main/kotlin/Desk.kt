@@ -81,6 +81,7 @@ class Desk(private val scope:CoroutineScope,private val folder:File=home) {
         notice=""
         scope.launch {
             try { action() }
+            catch(e:CancellationException) { throw e }
             catch(e:Exception) { error=e.message ?: e.javaClass.simpleName }
             finally { busy=false }
         }
@@ -116,7 +117,7 @@ class Desk(private val scope:CoroutineScope,private val folder:File=home) {
     }
 
     fun focus(sheet:Sheet) {
-        if(busy) return
+        if(busy || sheet !in tabs) return
         activate(sheet)
         error=""
         notice=""
@@ -137,6 +138,10 @@ class Desk(private val scope:CoroutineScope,private val folder:File=home) {
     }
 
     fun disconnect(id:String) {
+        if(!busy) detach(id)
+    }
+
+    private fun detach(id:String) {
         servers.remove(id)
         tabs.removeAll { it.catalog.profile.id==id }
         backStack.removeAll { it.catalog.profile.id==id }
@@ -153,7 +158,7 @@ class Desk(private val scope:CoroutineScope,private val folder:File=home) {
         }
         saved=profiles(folder)
         form=null
-        disconnect(profile.id)
+        detach(profile.id)
         notice="Connexion enregistrée"
     }
 
@@ -163,7 +168,7 @@ class Desk(private val scope:CoroutineScope,private val folder:File=home) {
         check(profile.file(folder).delete()) { "Impossible de retirer cette connexion." }
         redisPreferences(profile).delete()
         saved=profiles(folder)
-        disconnect(profile.id)
+        detach(profile.id)
         notice="Connexion retirée"
     }
 
@@ -190,7 +195,7 @@ class Desk(private val scope:CoroutineScope,private val folder:File=home) {
         }
         val server=Server(db,withContext(Dispatchers.IO) { names(db) })
         if(save) saved=profiles(folder)
-        disconnect(db.p.id)
+        detach(db.p.id)
         server.catalogs[db.p.db]=catalog
         servers[db.p.id]=server
         form=null
@@ -265,6 +270,7 @@ class Desk(private val scope:CoroutineScope,private val folder:File=home) {
     }
 
     fun openHistory(t:Item,q:String) {
+        if(busy || !active) return
         if(current.sql) newSql(q)
         else {
             display(tab.catalog,t)
