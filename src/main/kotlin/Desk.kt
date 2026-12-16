@@ -66,7 +66,6 @@ class Desk(private val scope:CoroutineScope,private val folder:File=home) {
     var busy by mutableStateOf(false)
     var error by mutableStateOf("")
     var form by mutableStateOf<Profile?>(null)
-    var confirm by mutableStateOf(false)
     var past by mutableStateOf(false)
     var notice by mutableStateOf("")
     var navigator by mutableStateOf(true)
@@ -342,10 +341,8 @@ class Desk(private val scope:CoroutineScope,private val folder:File=home) {
     fun run():Unit=with(tab) {
         if(busy || query.isBlank()) return
         if(browsing) { move(0);return }
-        if(current.sql && query!=item.query(current)) confirm=true
-        else submit()
+        work { execute(true) }
     }
-    fun submit()=work { execute(true) }
     private suspend fun execute(manual:Boolean):Unit=with(tab) {
         val statement=query
         reset()

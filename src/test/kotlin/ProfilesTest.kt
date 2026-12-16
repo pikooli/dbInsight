@@ -1,4 +1,9 @@
 import androidx.compose.ui.test.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import kotlinx.coroutines.*
 import org.junit.Rule
@@ -9,6 +14,32 @@ import kotlin.test.*
 class ProfilesTest {
     @get:Rule val ui=createComposeRule()
     @get:Rule val temp=TemporaryFolder()
+
+    @Test fun connectionActionOrder() {
+        val clicks=mutableListOf<Int>()
+        val enabled=androidx.compose.runtime.mutableStateOf(true)
+        val titles=listOf("Annuler","Tester","Enregistrer","Enregistrer et se connecter")
+        ui.setContent {
+            Box(Modifier.width(570.dp).background(canvasColor).padding(24.dp)) {
+                ConnectionActions(true,enabled.value,{ clicks.add(0) },{ clicks.add(1) },
+                    { clicks.add(2) },{ clicks.add(3) })
+            }
+        }
+        val buttons=titles.map { ui.onNodeWithText(it).assertIsDisplayed() }
+        val bounds=buttons.map { it.fetchSemanticsNode().boundsInRoot }
+        if(System.getenv("DBINSIGHT_PREVIEW")=="1") {
+            val bitmap=ui.onRoot().captureToImage().asSkiaBitmap()
+            java.io.File("build/connection-actions.png").writeBytes(org.jetbrains.skia.Image.makeFromBitmap(bitmap).encodeToData()!!.bytes)
+        }
+        bounds.zipWithNext().forEach { (left,right) ->
+            assertEquals(left.top,right.top)
+            assertEquals(left.bottom,right.bottom)
+            assertTrue(right.left-left.right>=10f)
+        }
+        buttons.forEach { it.performClick() }
+        ui.runOnIdle { assertEquals(listOf(0,1,2,3),clicks); enabled.value=false }
+        buttons.forEach { it.assertIsNotEnabled() }
+    }
 
     @Test fun engineChoiceOnlyForNewConnections() {
         val existing=androidx.compose.runtime.mutableStateOf(true)

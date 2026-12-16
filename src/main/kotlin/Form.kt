@@ -57,9 +57,9 @@ import java.io.File
     var available by remember(p,pass,sshSecret) { mutableStateOf<List<String>?>(null) }
     val existing=initial in d.saved
     fun close() { if(!d.busy) { d.form=null; d.error="" } }
-    DialogWindow(onCloseRequest={close()},title="dbInsight",state=rememberDialogState(width=570.dp,height=725.dp)) {
+    DialogWindow(onCloseRequest={close()},title="dbInsight",state=rememberDialogState(width=570.dp,height=690.dp)) {
         Column(Modifier.fillMaxSize().background(canvasColor).padding(24.dp)) {
-            label(if(existing)"Modifier la connexion · ${initial.name}" else "Nouvelle connexion",ink,21,bold)
+            label(if(existing)"Modifier la connexion · ${initial.name}" else "Nouvelle connexion",ink,18,bold)
             gap(18)
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 ConnectionEngine(p.engine,existing,d.busy) { engine ->
@@ -73,10 +73,10 @@ import java.io.File
                 gap(if(existing)6 else 16)
                 if(p.engine!=Engine.SQLite) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
-                        TextButton({sshPage=false}) { label("Base de données",if(!sshPage)accent else muted,14,bold) }
+                        TextButton({sshPage=false}) { label("Base de données",if(!sshPage)accent else muted,13,bold) }
                         TextButton({sshPage=true}) {
                             glyph(ic.Lock,if(sshPage)accent else muted);gap(5)
-                            label(if(ssh.enabled)"Tunnel SSH  •  Activé" else "Tunnel SSH",if(sshPage)accent else muted,14,bold)
+                            label(if(ssh.enabled)"Tunnel SSH  •  Activé" else "Tunnel SSH",if(sshPage)accent else muted,13,bold)
                         }
                     }
                     Divider(color=line);gap(10)
@@ -85,7 +85,7 @@ import java.io.File
                     fun update(t:Tunnel) { p=p.copy(tunnel=t) }
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Checkbox(ssh.enabled,{update(ssh.copy(enabled=it))},enabled=!p.srv,colors=CheckboxDefaults.colors(checkedColor=accent))
-                        label("Utiliser un tunnel SSH",ink,14,bold)
+                        label("Utiliser un tunnel SSH",ink,13,bold)
                     }
                     Text(if(p.srv)"Désactivez DNS SRV pour utiliser une adresse fixe." else
                         "Destination depuis le serveur SSH  ·  ${p.host}:${p.port}",fontSize=12.sp,color=muted)
@@ -191,22 +191,52 @@ import java.io.File
             if(d.error.isNotBlank()) ErrorBox(d)
             if(tested && d.error.isBlank()) label("Connexion réussie",Color(0xff63dbad),13,bold)
             if(d.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            gap()
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                if(existing) action("Enregistrer",ic.Save,enabled=!d.busy) { d.saveProfile(p) }
-                Spacer(Modifier.weight(1f))
-                TextButton({
+            ConnectionActions(existing,!d.busy,
+                cancel=::close,
+                test={
                     val db=Database(p.copy(name=p.name.ifBlank { "Test" }),pass,sshSecret)
                     d.work {
                         tested=false
                         withContext(Dispatchers.IO) { db.catalog() }
                         tested=true
                     }
-                },enabled=!d.busy) { Text("Tester") }
-                TextButton({close()}) { Text("Annuler") }
-                gap()
-                action("Enregistrer et se connecter",ic.East,true,!d.busy) { d.connect(Database(p,pass,sshSecret),true) }
-            }
+                },
+                save={ d.saveProfile(p) },
+                connect={ d.connect(Database(p,pass,sshSecret),true) })
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable fun ConnectionActions(existing:Boolean,enabled:Boolean,cancel:()->Unit,
+                                  test:()->Unit,save:()->Unit,connect:()->Unit) {
+    Column(Modifier.fillMaxWidth().padding(top=14.dp)) {
+        Divider(color=line)
+        FlowRow(Modifier.fillMaxWidth().padding(top=14.dp),
+            horizontalArrangement=Arrangement.spacedBy(12.dp,Alignment.End),
+            verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            FormButton("Annuler",enabled,click=cancel)
+            FormButton("Tester",enabled,ic.NetworkCheck,click=test)
+            if(existing) FormButton("Enregistrer",enabled,ic.Save,click=save)
+            FormButton("Enregistrer et se connecter",enabled,ic.East,primary=true,click=connect)
+        }
+    }
+}
+
+@Composable private fun FormButton(title:String,enabled:Boolean,icon:ImageVector?=null,
+                                   primary:Boolean=false,click:()->Unit) {
+    Button(onClick=click,enabled=enabled,modifier=Modifier.height(34.dp),
+        shape=RoundedCornerShape(6.dp),elevation=null,
+        colors=ButtonDefaults.buttonColors(
+            backgroundColor=if(primary)accent else soft,
+            contentColor=if(primary)canvasColor else ink,
+            disabledBackgroundColor=soft,disabledContentColor=dim),
+        border=if(primary) null else BorderStroke(1.dp,line),
+        contentPadding=PaddingValues(horizontal=10.dp)) {
+        if(icon!=null) {
+            glyph(icon,LocalContentColor.current,16)
+            gap(6)
+        }
+        Text(title,fontSize=12.sp,fontWeight=bold,letterSpacing=0.sp,maxLines=1)
     }
 }

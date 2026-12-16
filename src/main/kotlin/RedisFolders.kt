@@ -127,10 +127,19 @@ fun LazyListScope.redisBranches(d:Desk,sheet:Sheet,search:String) {
         val open=tree.grouped && (finding || (tree.expanded[node.path] ?: (node===root)))
         item(key=sheet to node.path,contentType="redisFolder") {
             val icon=if(node===root)ic.Key else if(open)ic.FolderOpen else ic.Folder
-            Branch(if(node===root)"Clés" else node.name,2+trail.size,icon,if(node===root)accent else folderColor,
+            Branch(d,if(node===root)"Clés" else node.name,2+trail.size,icon,if(node===root)accent else folderColor,
                 !d.busy,active=d.tab===sheet && (if(tree.grouped)node===tree.current else node===root),
                 expanded=if(!tree.grouped || node.folders.isEmpty())null else open,
                 detail=node.count.toString()+if(sheet.grid.cut)"+" else "",
+                menu=contextActions(!d.busy) {
+                    option("Afficher les clés") {
+                        d.focus(sheet)
+                        if(d.tab===sheet) d.redisView(trail,flat=!tree.grouped)
+                    }
+                    if(tree.grouped && node.folders.isNotEmpty())
+                        option(if(open)"Replier" else "Déplier") { tree.expanded[node.path]=!open }
+                    if(node!==root) copyName(d,node.path,"Copier le préfixe")
+                },
                 toggle={tree.expanded[node.path]=!open}) {
                 d.focus(sheet)
                 if(d.tab===sheet) d.redisView(trail,flat=!tree.grouped)
@@ -146,7 +155,7 @@ fun LazyListScope.redisBranches(d:Desk,sheet:Sheet,search:String) {
     val tree=t.redis
     val folder=tree.current ?: return
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().height(40.dp).background(soft).padding(horizontal=10.dp),
+    Row(Modifier.fillMaxWidth().height(32.dp).background(soft).padding(horizontal=10.dp),
         verticalAlignment=Alignment.CenterVertically) {
         action("Dossiers",ic.AccountTree,tree.grouped,!d.busy) { d.redisView(tree.trail) }
         gap(4)

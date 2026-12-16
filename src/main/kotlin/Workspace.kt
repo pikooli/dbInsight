@@ -35,7 +35,7 @@ import java.awt.Frame
 import java.io.File
 
 @Composable fun Workspace(d:Desk) {
-    var width by remember { mutableStateOf(350f) }
+    var width by remember { mutableStateOf(280f) }
     val density=LocalDensity.current.density
     BoxWithConstraints(Modifier.fillMaxSize().background(canvasColor)) {
         val max=(maxWidth.value-630).coerceIn(250f,720f)
@@ -90,7 +90,7 @@ import java.io.File
             if(cell==null || cell.offset<0 || cell.offset+cell.size>info.viewportEndOffset) state.scrollToItem(index)
         }
     }
-    Row(Modifier.fillMaxWidth().height(37.dp).background(panel),verticalAlignment=Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(28.dp).background(panel),verticalAlignment=Alignment.CenterVertically) {
         Tool(Icons.AutoMirrored.Filled.ViewSidebar,"Navigateur  ·  ⌘ / Ctrl+B") { d.navigator=!d.navigator }
         Tool(Icons.AutoMirrored.Filled.ArrowBack,"Précédent  ·  Alt+←",d.canBack && !d.busy) { d.navigate(true) }
         Tool(Icons.AutoMirrored.Filled.ArrowForward,"Suivant  ·  Alt+→",d.canForward && !d.busy) { d.navigate(false) }
@@ -98,16 +98,24 @@ import java.io.File
         LazyRow(Modifier.weight(1f),state=state) {
             items(d.tabs,key={it}) { t ->
                 val selected=t===d.tab
+                val menu=contextActions(!d.busy) {
+                    option("Fermer l’onglet") { d.close(t) }
+                    option("Fermer les autres onglets",d.tabs.size>1) {
+                        d.focus(t)
+                        d.tabs.toList().filter { it!==t }.forEach { d.close(it) }
+                    }
+                    copyName(d,t.title)
+                }
                 TooltipArea(tooltip={ Hint(listOf(t.catalog.profile.name,t.catalog.title,t.item.toString()).filter { it.isNotBlank() }.joinToString("  /  ")) }) {
-                    Column(Modifier.width(IntrinsicSize.Max).fillMaxHeight().background(if(selected)canvasColor else panel)
+                    Column(menu.width(IntrinsicSize.Max).fillMaxHeight().background(if(selected)canvasColor else panel)
                         .clickable(!d.busy) { d.focus(t) }) {
                         Box(Modifier.fillMaxWidth().height(2.dp).background(if(selected)accent else Color.Transparent))
-                        Row(Modifier.height(35.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Row(Modifier.height(26.dp),verticalAlignment=Alignment.CenterVertically) {
                             gap(10)
                             glyph(when { t.overview -> ic.Storage;t.number!=0 -> ic.Code;t.item.view -> ic.Visibility;else -> ic.TableChart },
                                 if(t.overview)mint else accent,16)
                             gap(7)
-                            label(t.title,if(selected)ink else muted,13,if(selected)bold else FontWeight.Normal,Modifier.widthIn(max=195.dp))
+                            label(t.title,if(selected)ink else muted,12,if(selected)bold else FontWeight.Normal,Modifier.widthIn(max=195.dp))
                             gap(6)
                             IconButton({d.close(t)},Modifier.size(24.dp),enabled=!d.busy) { glyph(ic.Close,muted,14,"Fermer "+t.title) }
                             Divider(Modifier.width(1.dp).fillMaxHeight(),color=line)
@@ -132,7 +140,7 @@ import java.io.File
     val t=d.tab
     val cat=t.catalog
     val sql=d.current.sql
-    Row(Modifier.fillMaxWidth().height(41.dp).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(30.dp).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
         glyph(ic.Dns,muted,16);gap(6)
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically) {
             label(d.current.name,muted,12,mod=Modifier.clickable {
@@ -170,7 +178,7 @@ import java.io.File
 @Composable fun Footer(d:Desk,content:@Composable RowScope.()->Unit) {
     val t=d.tab
     val canRefresh=t.overview || t.structure || t.browsing ||
-        (t.query.isNotBlank() && t.query==t.executedQuery)
+        (!d.current.sql && t.query.isNotBlank() && t.query==t.executedQuery)
     val title=when {
         t.overview -> "Actualiser le catalogue"
         t.structure -> "Actualiser la structure"
@@ -178,7 +186,7 @@ import java.io.File
         else -> "Recharger les données"
     }
     Divider(color=line)
-    Row(Modifier.fillMaxWidth().height(30.dp).background(soft).padding(horizontal=8.dp),
+    Row(Modifier.fillMaxWidth().height(26.dp).background(soft).padding(horizontal=8.dp),
         verticalAlignment=Alignment.CenterVertically) {
         Tool(ic.Refresh,title,canRefresh && !d.busy) {
             when {
@@ -202,13 +210,13 @@ import java.io.File
         2 -> matches.sortedBy { it.kind(d.current.engine) }
         else -> matches.sortedBy { it.name.lowercase() }
     }.let { if(t.descending) it.asReversed() else it }
-    Row(Modifier.fillMaxWidth().height(42.dp).background(soft).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(32.dp).background(soft).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
         glyph(ic.AccountTree,mint,16);gap()
-        label("Objets",ink,13,bold);gap(6);label(objects.size.toString(),muted,12)
+        label("Objets",ink,12,bold);gap(6);label(objects.size.toString(),muted,12)
         Spacer(Modifier.weight(1f))
         field(t.filter,"Filtrer cette base…",Modifier.width(220.dp)) { t.filter=it }
     }
-    Row(Modifier.fillMaxWidth().height(32.dp).background(steel)) {
+    Row(Modifier.fillMaxWidth().height(25.dp).background(steel)) {
         listOf("Nom","Schéma","Type").forEachIndexed { i,name ->
             Row(Modifier.weight(if(i==0)2f else 1f).fillMaxHeight().clickable {
                 t.descending=t.sort==i && !t.descending
@@ -221,8 +229,8 @@ import java.io.File
     }
     Box(Modifier.fillMaxWidth().weight(1f)) {
         LazyColumn(state=t.vertical) {
-            itemsIndexed(objects) { i,obj ->
-                HoverRow(Modifier.fillMaxWidth().height(32.dp).background(if(i%2==0)canvasColor else stripe),
+            itemsIndexed(objects,key={ _,obj -> obj }) { i,obj ->
+                HoverRow(relationActions(d,t.catalog,obj).fillMaxWidth().height(22.dp).background(if(i%2==0)canvasColor else stripe),
                     enabled=!d.busy,click={d.open(obj)}) {
                     Row(Modifier.weight(2f),verticalAlignment=Alignment.CenterVertically) {
                         gap(12)
@@ -251,10 +259,13 @@ import java.io.File
     Box(Modifier.fillMaxWidth().weight(1f)) {
         LazyColumn(state=state) {
             itemsIndexed(listOf(grid.columns)+grid.rows) { i,row ->
-                Row(Modifier.fillMaxWidth().height(32.dp).background(if(i==0)steel else if(i%2==0)stripe else canvasColor),
+                Row(Modifier.fillMaxWidth().height(22.dp).background(if(i==0)steel else if(i%2==0)stripe else canvasColor),
                     verticalAlignment=Alignment.CenterVertically) {
                     row.forEachIndexed { j,v ->
-                        val mod=Modifier.weight(listOf(3f,1.8f,0.8f,1.1f,2f)[j]).padding(start=10.dp)
+                        val mod=Modifier.then(contextActions {
+                            copyName(d,v.orEmpty(),"Copier la valeur")
+                            copyName(d,row.first().orEmpty(),"Copier le nom")
+                        }).weight(listOf(3f,1.8f,0.8f,1.1f,2f)[j]).padding(start=10.dp)
                         OverflowLabel(v?:"—",if(i==0)ink else if(j==1)accent else if(v=="PK")folderColor else ink,
                             12,if(i==0)bold else FontWeight.Normal,mod)
                     }

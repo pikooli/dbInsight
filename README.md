@@ -54,7 +54,7 @@ Les profils se trouvent dans `~/.dbInsight`. Les mots de passe et l’historique
 | MongoDB | Sélectionner la collection puis saisir un filtre JSON tel que `{"ville":"Paris"}`. DNS SRV active TLS. |
 | Redis | Choisir un index, puis utiliser `SCAN client:*`, `GET maCle`, `TTL maCle`, `TYPE maCle`, `HSCAN maCle`, `SSCAN maCle`, `LRANGE maCle` ou `ZRANGE maCle`. Lecture seule, clés texte. |
 
-Chaque exécution ouvre une nouvelle connexion. Les écritures SQL sont validées immédiatement en mode autocommit. L’éditeur demande confirmation pour les requêtes SQL personnalisées. Utiliser une seule instruction par exécution. La confirmation ne remplace pas les permissions du serveur.
+Chaque exécution ouvre une nouvelle connexion. Les écritures SQL sont validées immédiatement en mode autocommit. Le bouton **Exécuter** et le raccourci ⌘/Ctrl + Entrée lancent directement la requête, sans confirmation. Utiliser une seule instruction par exécution.
 
 L’aperçu SQL et MongoDB affiche 100 lignes par page. Sans ordre explicite, l’ordre peut changer entre les pages. Les requêtes personnalisées affichent jusqu’à 1 000 lignes. Les scans Redis sont bornés et peuvent être partiels. Le tri, le filtre et l’export s’appliquent aux résultats chargés. Les valeurs sont converties en texte pour la grille et le JSON, sauf les valeurs nulles. Les binaires SQL sont représentés par leur taille. Le CSV préfixe les cellules qui ressemblent à des formules. Ces exports servent à consulter les données et ne constituent pas une sauvegarde.
 

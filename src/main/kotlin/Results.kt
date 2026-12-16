@@ -43,7 +43,7 @@ fun chooseFile(saveAs:String?=null,title:String="Base SQLite"):File? {
     return file
 }
 
-private fun Desk.copyToClipboard(clipboard:ClipboardManager,text:String,success:String) {
+fun Desk.copyToClipboard(clipboard:ClipboardManager,text:String,success:String) {
     try {
         clipboard.setText(AnnotatedString(text))
         notice=success
@@ -79,9 +79,9 @@ private fun Desk.copyToClipboard(clipboard:ClipboardManager,text:String,success:
             if(pick.anchor==pick.end) "Cellule copiée" else "Sélection copiée")
     }
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(horizontal=10.dp).height(42.dp),verticalAlignment=Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal=10.dp).height(32.dp),verticalAlignment=Alignment.CenterVertically) {
         glyph(ic.GridView,accent,16);gap();label(if(tree.root!=null)"Clés" else "Lignes",ink,12,bold);gap(4)
-        label(data.size.toString(),accent,12,bold,Modifier.background(highlight,round).padding(horizontal=8.dp,vertical=3.dp))
+        label(data.size.toString(),accent,12,bold,Modifier.background(highlight,round).padding(horizontal=7.dp,vertical=2.dp))
         Spacer(Modifier.weight(1f))
         field(d.tab.filter,"Filtrer les résultats…",Modifier.width(182.dp)) { d.tab.filter=it; d.tab.selected=null;d.tab.vertical=LazyListState() }
         gap()
@@ -186,18 +186,27 @@ private fun Desk.copyToClipboard(clipboard:ClipboardManager,text:String,success:
         val width=(widths.sum()+50+extra*widths.size).dp
         Column(Modifier.horizontalScroll(x).width(width).fillMaxHeight()) {
             Divider(color=line)
-            Row(Modifier.fillMaxWidth().background(soft).height(32.dp),verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().background(soft).height(25.dp),verticalAlignment=Alignment.CenterVertically) {
                 label("#",muted,12,bold,Modifier.width(50.dp).clickable { focus.requestFocus();select(all) }.padding(start=15.dp))
                 range.forEach { i ->
                     val k=g.columns[i]
-                    Row(Modifier.width((widths[i-range.first]+extra).dp).fillMaxHeight().clickable {
+                    val menu=contextActions {
+                        copyName(d,k,"Copier le nom de la colonne")
+                        option("Sélectionner la colonne",data.isNotEmpty()) {
+                            focus.requestFocus()
+                            select(Cells(Cell(0,i),Cell(data.lastIndex,i)))
+                        }
+                        option("Trier par ordre croissant") { sheet.sort=i;sheet.descending=false }
+                        option("Trier par ordre décroissant") { sheet.sort=i;sheet.descending=true }
+                    }
+                    Row(menu.width((widths[i-range.first]+extra).dp).fillMaxHeight().clickable {
                         d.tab.descending=d.tab.sort==i && !d.tab.descending
                         d.tab.sort=i
                         d.tab.vertical=LazyListState()
                     },verticalAlignment=Alignment.CenterVertically) {
                         Divider(Modifier.width(1.dp).fillMaxHeight(),color=line)
                         gap(12)
-                        label(k,if(d.tab.sort==i)accent else ink,13,bold,Modifier.widthIn(max=(widths[i-range.first]-5).dp))
+                        label(k,if(d.tab.sort==i)accent else ink,12,bold,Modifier.widthIn(max=(widths[i-range.first]-5).dp))
                         gap(5)
                         if(d.tab.sort==i) glyph(if(d.tab.descending)ic.ArrowDownward else ic.ArrowUpward,accent,14)
                         else label(g.types.getOrNull(i)?.lowercase().orEmpty(),muted,10,mod=Modifier.weight(1f,false))
@@ -244,7 +253,7 @@ private fun Desk.copyToClipboard(clipboard:ClipboardManager,text:String,success:
                         val cell=Cell(row,range.first+col)
                         if(press) {
                             focus.requestFocus()
-                            val right=event.buttons.isSecondaryPressed
+                            val right=event.isContextPress()
                             fullRow=pos.x<gutter
                             dragging=!right
                             lastDrag=cell
@@ -277,7 +286,7 @@ private fun Desk.copyToClipboard(clipboard:ClipboardManager,text:String,success:
             LazyColumn(modifier=controls,state=y,contentPadding=PaddingValues(bottom=12.dp)) {
                 itemsIndexed(data) { i,row ->
                     val on=row===d.tab.selected
-                    Row(Modifier.height(28.dp).fillMaxWidth().background(if(on)highlight else canvasColor)
+                    Row(Modifier.height(21.dp).fillMaxWidth().background(if(on)highlight else canvasColor)
                         ,verticalAlignment=Alignment.CenterVertically) {
                         label((i+1+if(d.tab.browsing)d.tab.page*100 else 0).toString(),muted,11,mod=Modifier.width(50.dp).padding(start=14.dp))
                         range.forEach { j ->
@@ -295,9 +304,9 @@ private fun Desk.copyToClipboard(clipboard:ClipboardManager,text:String,success:
                                     "En attente" -> Color(0xffffbe60)
                                     else -> null
                                 }
-                                if(c!=null) Row(Modifier.background(c.copy(alpha=.1f),RoundedCornerShape(15.dp)).padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                                if(c!=null) Row(Modifier.background(c.copy(alpha=.1f),RoundedCornerShape(15.dp)).padding(horizontal=6.dp,vertical=1.dp),verticalAlignment=Alignment.CenterVertically) {
                                     Box(Modifier.size(6.dp).background(c,round));gap(5);label(v!!,c,11,bold)
-                                } else label(v?:"NULL",if(v==null)dim else ink,13,FontWeight.Normal)
+                                } else label(v?:"NULL",if(v==null)dim else ink,12,FontWeight.Normal)
                             }
                         }
                     }
@@ -331,7 +340,7 @@ private fun Desk.copyToClipboard(clipboard:ClipboardManager,text:String,success:
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 row.forEachIndexed { i,v ->
                     gap(12);label(grid.columns[i],muted,12,bold);gap(5)
-                    Text(v?:"NULL",fontSize=13.sp,color=ink,fontFamily=mono)
+                    Text(v?:"NULL",fontSize=12.sp,color=ink,fontFamily=mono)
                     gap(10);Divider(color=line)
                 }
             }

@@ -38,46 +38,48 @@ val bold=FontWeight.SemiBold
 val mono=FontFamily.Monospace
 val ic=Icons.Default
 
-@Composable fun label(s:String,color:Color=ink,size:Int=13,weight:FontWeight=FontWeight.Normal,mod:Modifier=Modifier,family:FontFamily?=null) {
+@Composable fun label(s:String,color:Color=ink,size:Int=12,weight:FontWeight=FontWeight.Normal,mod:Modifier=Modifier,family:FontFamily?=null) {
     Text(s,mod,color,size.sp,fontWeight=weight,fontFamily=family,maxLines=1,overflow=TextOverflow.Ellipsis)
 }
 @Composable fun gap(n:Int=8)=Spacer(Modifier.size(n.dp))
 @Composable fun glyph(icon:ImageVector,c:Color=muted,n:Int=17,hint:String?=null)=Icon(icon,hint,Modifier.size(n.dp),tint=c)
 @Composable fun action(s:String,icon:ImageVector,primary:Boolean=false,enabled:Boolean=true,click:()->Unit) {
     val c=if(!enabled) dim else if(primary) canvasColor else ink
-    Row(Modifier.height(29.dp).clip(round).background(if(primary && enabled)accent else canvasColor)
+    Row(Modifier.height(24.dp).clip(round).background(if(primary && enabled)accent else canvasColor)
         .border(1.dp,if(primary && enabled)accent else line,round).clickable(enabled=enabled,onClick=click)
-        .padding(horizontal=11.dp),verticalAlignment=Alignment.CenterVertically) {
-        glyph(icon,c,17,s)
+        .padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
+        glyph(icon,c,15,s)
         if(s.isNotEmpty()) { gap(6); label(s,c,12,bold) }
     }
 }
 
 @Composable fun field(value:String,hint:String,mod:Modifier=Modifier,secret:Boolean=false,change:(String)->Unit) {
-    val c=ink
-    BasicTextField(value,change,mod.height(30.dp).clip(round).background(canvasColor)
-        .border(1.dp,line,round).padding(horizontal=10.dp),
-        textStyle=TextStyle(color=c,fontSize=13.sp),singleLine=true,cursorBrush=SolidColor(accent),
-        visualTransformation=if(secret) PasswordVisualTransformation() else VisualTransformation.None,
-        decorationBox={ inner ->
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                if(hint.startsWith("Rechercher") || hint.startsWith("Filtrer")) { glyph(ic.Search,muted);gap() }
-                Box(Modifier.weight(1f)) {
-                    if(value.isEmpty()) label(hint,muted,12)
-                    inner()
+    EditableText(value,secret=secret,change=change) { text,edit,menu ->
+        val c=ink
+        BasicTextField(text,edit,mod.then(menu).height(25.dp).clip(round).background(canvasColor)
+            .border(1.dp,line,round).padding(horizontal=10.dp),
+            textStyle=TextStyle(color=c,fontSize=12.sp),singleLine=true,cursorBrush=SolidColor(accent),
+            visualTransformation=if(secret) PasswordVisualTransformation() else VisualTransformation.None,
+            decorationBox={ inner ->
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    if(hint.startsWith("Rechercher") || hint.startsWith("Filtrer")) { glyph(ic.Search,muted);gap() }
+                    Box(Modifier.weight(1f)) {
+                        if(value.isEmpty()) label(hint,muted,12)
+                        inner()
+                    }
+                    if(value.isNotEmpty()) Box(Modifier.clickable { change("") }) { glyph(ic.Close,muted,14) }
                 }
-                if(value.isNotEmpty()) Box(Modifier.clickable { change("") }) { glyph(ic.Close,muted,14) }
-            }
-        })
+            })
+    }
 }
 
 fun main()=application {
     val scope=rememberCoroutineScope()
     val d=remember { Desk(scope) }
     val state=rememberWindowState(width=1360.dp,height=850.dp)
-    Window(onCloseRequest=::exitApplication,title="dbInsight 1.3.7",state=state,
+    Window(onCloseRequest=::exitApplication,title="dbInsight 1.3.10",state=state,
         onPreviewKeyEvent={ e ->
-            if(e.type==KeyEventType.KeyDown && d.form==null && d.removing==null && !d.confirm && !d.past) {
+            if(e.type==KeyEventType.KeyDown && d.form==null && d.removing==null && !d.past) {
                 when {
                     !d.tab.editor && e.isAltPressed && e.key==Key.DirectionLeft && d.canBack -> { d.navigate(true);true }
                     !d.tab.editor && e.isAltPressed && e.key==Key.DirectionRight && d.canForward -> { d.navigate(false);true }
@@ -96,15 +98,7 @@ fun main()=application {
             LaunchedEffect(Unit) { d.start() }
             Workspace(d)
             d.form?.let { ConnectionForm(d,it) }
-            if(d.confirm) AlertDialog(onDismissRequest={d.confirm=false},
-                title={Text("Exécuter sur ${d.current.name} / ${d.tab.catalog.title} ?")},
-                text={Column {
-                    Text("Les modifications SQL seront validées immédiatement.")
-                    gap()
-                    SelectionContainer { Text(d.tab.query,Modifier.heightIn(max=230.dp).verticalScroll(rememberScrollState()),fontFamily=mono) }
-                }},
-                confirmButton={ TextButton({d.confirm=false;d.submit()}) { Text("Exécuter") } },
-                dismissButton={TextButton({d.confirm=false}) { Text("Annuler") }})
+
         }
     }
 }
@@ -112,7 +106,7 @@ fun main()=application {
 @Composable fun ErrorBox(d:Desk) {
     Row(Modifier.fillMaxWidth().background(Color(0xff472d32)).padding(12.dp)) {
         SelectionContainer(Modifier.weight(1f).heightIn(max=100.dp).verticalScroll(rememberScrollState())) {
-            Text(d.error,color=Color(0xffffacaf),fontSize=13.sp)
+            Text(d.error,color=Color(0xffffacaf),fontSize=12.sp)
         }
         Box(Modifier.clickable { d.error="" }) { glyph(ic.Close) }
     }
@@ -153,7 +147,7 @@ val syntax=VisualTransformation { value ->
 }
 
 @Composable fun Editor(d:Desk) {
-    Column(Modifier.fillMaxWidth().background(soft).padding(horizontal=12.dp,vertical=8.dp)) {
+    Column(Modifier.fillMaxWidth().background(soft).padding(horizontal=10.dp,vertical=5.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text(when(d.current.engine) {
                 Engine.MongoDB -> "Filtre MongoDB · JSON"
@@ -165,10 +159,16 @@ val syntax=VisualTransformation { value ->
             gap(10)
             action("Exécuter",ic.PlayArrow,true,!d.busy && d.tab.query.isNotBlank()) { d.run() }
         }
-        gap(10)
-        BasicTextField(d.tab.query,{ d.tab.query=it; d.tab.browsing=false },Modifier.fillMaxWidth().height(92.dp).clip(round).background(canvasColor)
-            .border(1.dp,line,round).padding(12.dp),readOnly=d.busy,visualTransformation=syntax,
-            textStyle=TextStyle(color=ink,fontFamily=mono,fontSize=14.sp,lineHeight=21.sp),cursorBrush=SolidColor(accent))
+        gap(6)
+        val sheet=d.tab
+        EditableText(sheet.query,readOnly=d.busy,execute={d.run()},change={
+            sheet.query=it
+            sheet.browsing=false
+        }) { value,edit,menu ->
+            BasicTextField(value,edit,menu.fillMaxWidth().height(88.dp).clip(round).background(canvasColor)
+                .border(1.dp,line,round).padding(8.dp),readOnly=d.busy,visualTransformation=syntax,
+                textStyle=TextStyle(color=ink,fontFamily=mono,fontSize=13.sp,lineHeight=18.sp),cursorBrush=SolidColor(accent))
+        }
     }
     Divider(color=line)
 }
@@ -180,26 +180,20 @@ val syntax=VisualTransformation { value ->
             glyph(ic.MoreHoriz,muted,17,"Options de ${p.name}")
         }
         DropdownMenu(expanded,{expanded=false}) {
-            DropdownMenuItem({
-                expanded=false
-                d.error=""
-                d.form=p
-            }) {
-                glyph(ic.Edit);gap()
-                label("Modifier la connexion")
-            }
-            if(p.id in d.servers) DropdownMenuItem({
-                expanded=false
-                d.disconnect(p.id)
-            }) { glyph(ic.LinkOff);gap();label("Déconnecter") }
-            DropdownMenuItem({
-                expanded=false
-                d.removing=p
-            }) {
-                val red=Color(0xffff9397)
-                glyph(ic.DeleteOutline,red);gap()
-                label("Retirer la connexion",red)
-            }
+            ProfileOptions(d,p) { expanded=false }
         }
+    }
+}
+
+@Composable fun ProfileOptions(d:Desk,p:Profile,close:()->Unit) {
+    DropdownMenuItem({ close();d.error="";d.form=p }) {
+        glyph(ic.Edit);gap();label("Modifier la connexion")
+    }
+    if(p.id in d.servers) DropdownMenuItem({ close();d.disconnect(p.id) }) {
+        glyph(ic.LinkOff);gap();label("Déconnecter")
+    }
+    DropdownMenuItem({ close();d.removing=p }) {
+        val red=Color(0xffff9397)
+        glyph(ic.DeleteOutline,red);gap();label("Retirer la connexion",red)
     }
 }

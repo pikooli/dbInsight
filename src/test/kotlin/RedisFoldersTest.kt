@@ -37,6 +37,7 @@ class RedisFoldersTest {
         assertNull(folders.root)
     }
 
+    @OptIn(ExperimentalTestApi::class)
     @Test fun browseAndSwitch() {
         val scope=CoroutineScope(Dispatchers.Unconfined)
         val p=Profile(name="Redis local",engine=Engine.Redis,db="0")
@@ -57,7 +58,9 @@ class RedisFoldersTest {
         val footer=refresh()
         val gridTop=bounds("Tout copier").top
         assertTrue(footer.top>gridTop)
-        ui.onNodeWithText("notion").performClick()
+        ui.onNodeWithText("notion").performMouseInput { rightClick() }
+        ui.onNodeWithText("Copier le préfixe").assertExists()
+        ui.onNodeWithText("Afficher les clés").performClick()
         ui.onAllNodesWithText("relation")[0].performClick()
         ui.onNodeWithText("notion:relation:a").assertExists()
         ui.onNodeWithText("notion:slug:c").assertDoesNotExist()
